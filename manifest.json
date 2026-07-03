@@ -1,0 +1,15 @@
+{
+  "name": "3分イングリッシュ",
+  "short_name": "3分英語",
+  "description": "1日3分、話せるようになる英語練習アプリ",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#2b6b5a",
+  "icons": [
+    { "src": "./icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
