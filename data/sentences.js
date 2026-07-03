@@ -29,7 +29,7 @@ const SENTENCES = [
   { id: "s109", u: "u1", ja: "私たちは同じ会衆です。", en: "We are in the same congregation.", alt: ["We're in the same congregation."] },
   { id: "s110", u: "u1", ja: "この歌は私のお気に入りです。", en: "This song is my favorite." },
   { id: "s111", u: "u1", ja: "お会いできてうれしいです。", en: "It is nice to meet you.", alt: ["It's nice to meet you.", "Nice to meet you."] },
-  { id: "s112", u: "u1", ja: "エホバは私の避け所です。", en: "Jehovah is my refuge." },
+  { id: "s112", u: "u1", ja: "エホバは私の避難所です。", en: "Jehovah is my refuge." },
 
   // ── u2: 一般動詞 ──
   { id: "s201", u: "u2", ja: "私は毎日聖書を読みます。", en: "I read the Bible every day." },
@@ -39,7 +39,7 @@ const SENTENCES = [
   { id: "s205", u: "u2", ja: "エホバは私たちを守ってくださいます。", en: "Jehovah protects us." },
   { id: "s206", u: "u2", ja: "私は毎朝日課を読みます。", en: "I read the daily text every morning." },
   { id: "s207", u: "u2", ja: "彼は動画で英語を勉強しています。", en: "He studies English with videos.", alt: ["He studies English by watching videos."] },
-  { id: "s208", u: "u2", ja: "私たちは良いたよりを伝えます。", en: "We share the good news.", alt: ["We preach the good news."] },
+  { id: "s208", u: "u2", ja: "私たちは良い知らせを伝えます。", en: "We share the good news.", alt: ["We preach the good news."] },
   { id: "s209", u: "u2", ja: "私はあなたの経験が大好きです。", en: "I love your experience.", alt: ["I love your experiences."] },
   { id: "s210", u: "u2", ja: "その姉妹は3つの言語を話します。", en: "That sister speaks three languages.", alt: ["The sister speaks three languages."] },
   { id: "s211", u: "u2", ja: "私は祈りの中でエホバに感謝します。", en: "I thank Jehovah in my prayers.", alt: ["I thank Jehovah in prayer."] },
@@ -60,7 +60,7 @@ const SENTENCES = [
   { id: "s312", u: "u3", ja: "聖書を持っていますか。", en: "Do you have a Bible?" },
 
   // ── u4: 過去形 ──
-  { id: "s401", u: "u4", ja: "私は昨日、野外奉仕に行きました。", en: "I went out in the ministry yesterday.", alt: ["I went in the ministry yesterday.", "I went out in field service yesterday."] },
+  { id: "s401", u: "u4", ja: "私は昨日、伝道に行きました。", en: "I went out in the ministry yesterday.", alt: ["I went in the ministry yesterday.", "I went out in field service yesterday."] },
   { id: "s402", u: "u4", ja: "先週の講演を楽しみました。", en: "I enjoyed the talk last week.", alt: ["I enjoyed last week's talk."] },
   { id: "s403", u: "u4", ja: "私たちは大会で友達を作りました。", en: "We made friends at the convention." },
   { id: "s404", u: "u4", ja: "彼女は去年バプテスマを受けました。", en: "She got baptized last year.", alt: ["She was baptized last year."] },
@@ -74,12 +74,12 @@ const SENTENCES = [
   { id: "s412", u: "u4", ja: "私は先月引っ越してきました。", en: "I moved here last month." },
 
   // ── u5: 未来 ──
-  { id: "s501", u: "u5", ja: "明日、奉仕に参加します。", en: "I will join the ministry tomorrow.", alt: ["I'll join the ministry tomorrow.", "I will share in the ministry tomorrow."] },
+  { id: "s501", u: "u5", ja: "明日、伝道に参加します。", en: "I will join the ministry tomorrow.", alt: ["I'll join the ministry tomorrow.", "I will share in the ministry tomorrow."] },
   { id: "s502", u: "u5", ja: "エホバは私たちを守ってくださるでしょう。", en: "Jehovah will protect us." },
   { id: "s503", u: "u5", ja: "来週、記念式があります。", en: "The Memorial will be next week.", alt: ["The Memorial is next week.", "We will have the Memorial next week."] },
   { id: "s504", u: "u5", ja: "私は英語会衆に移動するつもりです。", en: "I am going to move to an English congregation.", alt: ["I'm going to move to an English congregation.", "I am planning to move to an English congregation."] },
   { id: "s505", u: "u5", ja: "後で電話しますね。", en: "I will call you later.", alt: ["I'll call you later."] },
-  { id: "s506", u: "u5", ja: "楽園では皆が健康になります。", en: "Everyone will be healthy in Paradise.", alt: ["In Paradise, everyone will be healthy."] },
+  { id: "s506", u: "u5", ja: "パラダイスでは皆が健康になります。", en: "Everyone will be healthy in Paradise.", alt: ["In Paradise, everyone will be healthy."] },
   { id: "s507", u: "u5", ja: "集会の後で会いましょう。", en: "I will see you after the meeting.", alt: ["I'll see you after the meeting.", "See you after the meeting."] },
   { id: "s508", u: "u5", ja: "あなたはきっと上手になりますよ。", en: "You will get better, I'm sure.", alt: ["I'm sure you will get better.", "You'll get better for sure."] },
   { id: "s509", u: "u5", ja: "今度の土曜日は忙しくなりそうです。", en: "I am going to be busy this Saturday.", alt: ["I'm going to be busy this Saturday.", "I will be busy this Saturday."] },
@@ -174,7 +174,7 @@ const SENTENCES = [
   // ── u12: 関係代名詞・接続詞 ──
   { id: "sc01", u: "u12", ja: "私には英語を話す友達がいます。", en: "I have a friend who speaks English." },
   { id: "sc02", u: "u12", ja: "分からない時は、質問します。", en: "When I don't understand, I ask questions.", alt: ["I ask questions when I don't understand."] },
-  { id: "sc03", u: "u12", ja: "もし時間があれば、一緒に奉仕しましょう。", en: "If you have time, let's work in the ministry together.", alt: ["If you have time, let's go in the ministry together."] },
+  { id: "sc03", u: "u12", ja: "もし時間があれば、一緒に伝道しましょう。", en: "If you have time, let's work in the ministry together.", alt: ["If you have time, let's go in the ministry together."] },
   { id: "sc04", u: "u12", ja: "これは私が一番好きな聖句です。", en: "This is the scripture that I like best.", alt: ["This is my favorite scripture.", "This is the scripture I like best."] },
   { id: "sc05", u: "u12", ja: "疲れていたので、早く寝ました。", en: "I went to bed early because I was tired.", alt: ["Because I was tired, I went to bed early."] },
   { id: "sc06", u: "u12", ja: "エホバを愛しているので、従います。", en: "I obey Jehovah because I love him.", alt: ["Because I love Jehovah, I obey him.", "We obey Jehovah because we love him."] },
