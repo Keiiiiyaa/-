@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>タイムアトラス モックアップ — 年表×地図×人物</title>
+<style>
+  :root{
+    --bg:#f5f1e8; --panel:#fffdf7; --ink:#3a3226; --sub:#8a7f6d;
+    --line:#d9d0bf; --accent:#8a5a2b; --water:#cfe0e8; --land:#efe6cf;
+    --hl:#c96f2e; --dim:#c9bfae;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+    background:var(--bg); color:var(--ink); display:flex; flex-direction:column;
+    height:100vh; overflow:hidden; font-size:14px;
+  }
+  header{
+    display:flex; align-items:center; gap:12px; padding:8px 14px;
+    background:var(--panel); border-bottom:1px solid var(--line); flex:0 0 auto;
+  }
+  header h1{font-size:15px; font-weight:700; white-space:nowrap;}
+  header .mocktag{font-size:11px; color:#fff; background:var(--accent); border-radius:4px; padding:2px 6px; white-space:nowrap;}
+  #searchwrap{position:relative;}
+  #search{
+    width:220px; padding:5px 9px; border:1px solid var(--line); border-radius:6px;
+    background:#fff; font-size:13px;
+  }
+  #searchResults{
+    position:absolute; top:32px; left:0; width:280px; max-height:300px; overflow:auto;
+    background:#fff; border:1px solid var(--line); border-radius:6px; z-index:50;
+    box-shadow:0 4px 14px rgba(0,0,0,.12); display:none;
+  }
+  #searchResults div{padding:6px 10px; cursor:pointer; border-bottom:1px solid #f0ece2;}
+  #searchResults div:hover{background:#f6efe2;}
+  #searchResults .k{font-size:11px; color:var(--sub); margin-right:6px;}
+  #yearBadge{
+    margin-left:auto; display:flex; align-items:baseline; gap:10px; white-space:nowrap;
+  }
+  #periodName{font-size:12px; color:var(--sub);}
+  #yearLabel{font-size:20px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums;}
+  main{flex:1 1 auto; display:flex; min-height:0;}
+  #mapPane{flex:1 1 auto; position:relative; min-width:0;}
+  #map{width:100%; height:100%; display:block; background:var(--water); cursor:grab; touch-action:none;}
+  #map:active{cursor:grabbing;}
+  #mapHint{position:absolute; left:10px; bottom:8px; font-size:11px; color:var(--sub);
+    background:rgba(255,253,247,.85); padding:3px 8px; border-radius:5px;}
+  #detail{
+    flex:0 0 300px; background:var(--panel); border-left:1px solid var(--line);
+    overflow-y:auto; padding:14px;
+  }
+  #detail h2{font-size:17px; margin-bottom:2px;}
+  #detail .kind{font-size:11px; color:#fff; background:var(--sub); padding:1px 7px; border-radius:4px;}
+  #detail .years{color:var(--accent); font-weight:600; margin:6px 0; font-size:13px;}
+  #detail p.sum{line-height:1.7; margin:8px 0;}
+  #detail h3{
+    font-size:12px; color:var(--sub); border-top:1px solid var(--line);
+    margin-top:14px; padding-top:10px; letter-spacing:.08em;
+  }
+  #detail ul{list-style:none; margin-top:6px;}
+  #detail li{padding:4px 0; line-height:1.5; font-size:13px;}
+  #detail li .src{color:var(--sub); font-size:12px;}
+  #detail .rel{color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:2px;}
+  #detail .placeholder{color:var(--sub); line-height:1.8; font-size:13px;}
+  #lanes{flex:0 0 132px; background:var(--panel); border-top:1px solid var(--line); overflow-y:auto; overflow-x:hidden; position:relative;}
+  #lanesSvg{display:block; width:100%; height:132px;}
+  #timeline{flex:0 0 96px; background:var(--panel); border-top:1px solid var(--line); position:relative;}
+  #tlSvg{display:block; width:100%; height:96px; cursor:crosshair; touch-action:none;}
+  #tlCtrl{position:absolute; right:8px; top:6px; display:flex; gap:4px; z-index:5;}
+  #tlCtrl button{
+    border:1px solid var(--line); background:#fff; border-radius:5px; width:26px; height:24px;
+    cursor:pointer; font-size:13px; color:var(--ink);
+  }
+  .lanebar{cursor:pointer;}
+  text{user-select:none;}
+</style>
+</head>
+<body>
+<header>
+  <h1>タイムアトラス</h1><span class="mocktag">モックアップ（サンプルデータ・座標や地形は概念図）</span>
+  <div id="searchwrap">
+    <input id="search" type="search" placeholder="🔍 人物・場所・出来事を検索">
+    <div id="searchResults"></div>
+  </div>
+  <div id="yearBadge"><span id="periodName"></span><span id="yearLabel"></span></div>
+</header>
+<main>
+  <div id="mapPane">
+    <svg id="map" viewBox="0 0 900 440"></svg>
+    <div id="mapHint">ドラッグで移動 / ホイールで拡大縮小 / 📍や●をクリックで詳細</div>
+  </div>
+  <aside id="detail">
+    <div class="placeholder">
+      下の<b>年表バーのカーソル</b>を動かすと、地図上の人物と出来事、人物レーンのハイライトが連動して変わります。<br><br>
+      地図の場所・人物ピン、人物レーンのバー、年表の△出来事をクリックすると、ここに<b>根拠聖句・出典つき</b>の詳細が表示されます。
+    </div>
+  </aside>
+</main>
+<div id="lanes"><svg id="lanesSvg"></svg></div>
+<div id="timeline">
+  <div id="tlCtrl">
+    <button id="zoomIn" title="年表を拡大">＋</button>
+    <button id="zoomOut" title="年表を縮小">－</button>
+    <button id="zoomFit" title="全期間表示">全</button>
+  </div>
+  <svg id="tlSvg"></svg>
+</div>
+
+<script>
+/* ============================================================
+   サンプルデータ（例示用。年代は『洞察』の年代体系を目安に記載。
+   正式データはフェーズ0でスプレッドシートから生成する）
+   年: 負数 = 紀元前
+============================================================ */
+const PERIODS = [
+  {id:"pe1", name:"族長時代",       from:-2018, to:-1657, color:"#d9c58f"},
+  {id:"pe2", name:"エジプト滞在",   from:-1657, to:-1513, color:"#cbb27a"},
+  {id:"pe3", name:"出エジプト〜征服",from:-1513, to:-1467, color:"#c2a468"},
+  {id:"pe4", name:"士師時代",       from:-1467, to:-1117, color:"#d9c58f"},
+  {id:"pe5", name:"統一王国",       from:-1117, to:-997,  color:"#cbb27a"},
+  {id:"pe6", name:"分裂王国",       from:-997,  to:-607,  color:"#c2a468"},
+  {id:"pe7", name:"捕囚",           from:-607,  to:-537,  color:"#d9c58f"},
+  {id:"pe8", name:"帰還後",         from:-537,  to:-400,  color:"#cbb27a"},
+  {id:"pe9", name:"中間期",         from:-400,  to:-2,    color:"#c2a468"},
+  {id:"pe10",name:"1世紀",          from:-2,    to:100,   color:"#d9c58f"},
+];
+
+const PLACES = [
+  {id:"ur",        name:"ウル",           lon:46.10, lat:30.96, kind:"都市", sum:"カルデアの都市。アブラハムの出身地。", cites:[["📖","創 11:28,31"],["📚","洞察1『ウル』の項"]]},
+  {id:"haran",     name:"ハラン",         lon:39.03, lat:36.86, kind:"都市", sum:"アブラハム一家がカナンへの途上で滞在した町。テラの死没地。", cites:[["📖","創 11:31,32"],["📚","洞察2『ハラン』の項"]]},
+  {id:"shechem",   name:"シェケム",       lon:35.28, lat:32.21, kind:"都市", sum:"アブラハムがカナンで最初に祭壇を築いた地。後のヨシュアの契約更新の場。", cites:[["📖","創 12:6,7; ヨシュ 24:1"],["📚","洞察1『シェケム』の項"]]},
+  {id:"hebron",    name:"ヘブロン",       lon:35.09, lat:31.53, kind:"都市", sum:"族長たちが住み葬られた町。ダビデが最初に王として即位した都。", cites:[["📖","創 23:19; サム二 2:4"],["📚","洞察2『ヘブロン』の項"]]},
+  {id:"bethlehem", name:"ベツレヘム",     lon:35.20, lat:31.70, kind:"都市", sum:"ダビデの出身地。イエスの誕生地。", cites:[["📖","サム一 16:1; ミカ 5:2; ルカ 2:4-7"],["📚","洞察2『ベツレヘム』の項"]]},
+  {id:"jerusalem", name:"エルサレム",     lon:35.23, lat:31.78, kind:"都市", sum:"ダビデが攻略して都とした城市。神殿が建てられ、前607年に滅び、後に再建された。", cites:[["📖","サム二 5:6-9; 王二 25:8-10; エズ 1:2,3"],["📚","洞察1『エルサレム』の項"]]},
+  {id:"goshen",    name:"ゴシェン",       lon:31.80, lat:30.55, kind:"地方", sum:"エジプトでイスラエルが住んだ肥沃な地域。", cites:[["📖","創 47:5,6; 出 8:22"],["📚","洞察1『ゴシェン』の項"]]},
+  {id:"sinai",     name:"シナイ山",       lon:33.97, lat:28.54, kind:"山",   sum:"律法契約が結ばれた山。ホレブとも。位置は伝統的な比定地。", cites:[["📖","出 19:1,2,20"],["📚","洞察1『シナイ』の項"]]},
+  {id:"jericho",   name:"エリコ",         lon:35.44, lat:31.87, kind:"都市", sum:"カナン征服で最初に陥落した城市。", cites:[["📖","ヨシュ 6:20"],["📚","洞察1『エリコ』の項"]]},
+  {id:"ramah",     name:"ラマ",           lon:35.18, lat:31.83, kind:"都市", sum:"サムエルの本拠地。", cites:[["📖","サム一 7:17"],["📚","洞察2『ラマ』の項"]]},
+  {id:"samaria",   name:"サマリア",       lon:35.20, lat:32.28, kind:"都市", sum:"北王国イスラエルの首都。前740年にアッシリアに征服された。", cites:[["📖","王一 16:24; 王二 17:5,6"],["📚","洞察1『サマリア』の項"]]},
+  {id:"nineveh",   name:"ニネベ",         lon:43.15, lat:36.36, kind:"都市", sum:"アッシリアの首都。ヨナが宣教した大きな都市。", cites:[["📖","ヨナ 3:2,3"],["📚","洞察2『ニネベ』の項"]]},
+  {id:"babylon",   name:"バビロン",       lon:44.42, lat:32.54, kind:"都市", sum:"バビロニア帝国の首都。ユダの民が捕囚として連れて行かれた。", cites:[["📖","王二 25:11; ダニ 1:1-6"],["📚","洞察2『バビロン』の項"]]},
+  {id:"susa",      name:"スサ(シュシャン)",lon:48.25, lat:32.19, kind:"都市", sum:"ペルシャの王城。ネヘミヤが献酌官として仕えた地。エステル書の舞台。", cites:[["📖","ネヘ 1:1; エス 1:2"],["📚","洞察1『シュシャン』の項"]]},
+  {id:"nazareth",  name:"ナザレ",         lon:35.30, lat:32.70, kind:"都市", sum:"ガリラヤの町。イエスが育った地。", cites:[["📖","ルカ 2:39,51,52"],["📚","洞察2『ナザレ』の項"]]},
+  {id:"tarsus",    name:"タルソス",       lon:34.90, lat:36.92, kind:"都市", sum:"キリキアの都市。パウロの出身地。", cites:[["📖","使 21:39; 22:3"],["📚","洞察2『タルソス』の項"]]},
+  {id:"antioch",   name:"アンティオキア", lon:36.15, lat:36.20, kind:"都市", sum:"シリアの都市。弟子たちが初めてクリスチャンと呼ばれた地。宣教旅行の拠点。", cites:[["📖","使 11:26; 13:1-3"],["📚","洞察1『アンティオキア』の項"]]},
+  {id:"athens",    name:"アテネ",         lon:23.73, lat:37.98, kind:"都市", sum:"ギリシャの都市。パウロがアレオパゴスで講演した。", cites:[["📖","使 17:16-34"],["📚","洞察1『アテネ』の項"]]},
+  {id:"rome",      name:"ローマ",         lon:12.49, lat:41.89, kind:"都市", sum:"ローマ帝国の首都。パウロが軟禁中も宣べ伝えた地。", cites:[["📖","使 28:16,30,31"],["📚","洞察2『ローマ』の項"]]},
+];
+
+/* stays: その期間にいた場所（ピン表示用・概略） */
+const PERSONS = [
+  {id:"abraham", name:"アブラハム", alt:["アブラム"], birth:-2018, death:-1843, tags:["族長"],
+   sum:"信仰の父。神の召しに応じてウルを離れ、カナンに移住した。",
+   stays:[["ur",-2018,-1943],["haran",-1943,-1943],["hebron",-1943,-1843]],
+   cites:[["📖","創 11:27–25:10; ロマ 4:11"],["📚","洞察1『アブラハム』の項"]]},
+  {id:"isaac", name:"イサク", alt:[], birth:-1918, death:-1738, tags:["族長"], father:"abraham",
+   sum:"約束の子。アブラハムとサラの息子。",
+   stays:[["hebron",-1918,-1738]],
+   cites:[["📖","創 21:1-5; 26:1-6"],["📚","洞察1『イサク』の項"]]},
+  {id:"jacob", name:"ヤコブ", alt:["イスラエル"], birth:-1858, death:-1711, tags:["族長"], father:"isaac",
+   sum:"12部族の父。晩年に一族を率いてエジプトへ移住した。",
+   stays:[["hebron",-1858,-1728],["goshen",-1728,-1711]],
+   cites:[["📖","創 25:26; 46:5-7; 47:28"],["📚","洞察2『ヤコブ』の項"]]},
+  {id:"joseph", name:"ヨセフ", alt:[], birth:-1767, death:-1657, tags:["族長"], father:"jacob",
+   sum:"兄たちに売られたが、エジプトの食糧管理者となり一族を救った。",
+   stays:[["hebron",-1767,-1750],["goshen",-1750,-1657]],
+   cites:[["📖","創 37:2,28; 41:39-46; 50:26"],["📚","洞察2『ヨセフ』の項"]]},
+  {id:"moses", name:"モーセ", alt:[], birth:-1593, death:-1473, tags:["預言者"],
+   sum:"イスラエルをエジプトから導き出し、律法契約の仲介者となった。",
+   stays:[["goshen",-1593,-1553],["sinai",-1513,-1512],["jericho",-1474,-1473]],
+   cites:[["📖","出 2:1-10; 12:40,41; 申 34:5-7"],["📚","洞察2『モーセ』の項"]]},
+  {id:"joshua", name:"ヨシュア", alt:[], birth:-1583, death:-1443, birthApprox:true, deathApprox:true, tags:["指導者"],
+   sum:"モーセの後継者。カナン征服を指揮した。生没年はおおよそ。",
+   stays:[["goshen",-1583,-1513],["sinai",-1513,-1512],["jericho",-1473,-1467],["shechem",-1467,-1443]],
+   cites:[["📖","出 33:11; ヨシュ 1:1,2; 24:29"],["📚","洞察2『ヨシュア』の項"]]},
+  {id:"samuel", name:"サムエル", alt:[], birth:-1180, death:-1078, birthApprox:true, deathApprox:true, tags:["預言者","士師"],
+   sum:"最後の士師であり預言者。サウルとダビデに油を注いだ。生没年はおおよそ。",
+   stays:[["ramah",-1180,-1078]],
+   cites:[["📖","サム一 1:20; 7:15-17; 16:13"],["📚","洞察1『サムエル』の項"]]},
+  {id:"saul", name:"サウル", alt:[], birth:-1160, death:-1078, birthApprox:true, tags:["王"],
+   sum:"イスラエル最初の王。在位 前1117〜前1078年。",
+   stays:[["ramah",-1117,-1078]],
+   cites:[["📖","サム一 10:1; 使 13:21"],["📚","洞察1『サウル』の項"]]},
+  {id:"david", name:"ダビデ", alt:["エッサイの子"], birth:-1107, death:-1038, tags:["王"],
+   sum:"ベツレヘム出身の羊飼いから王へ。エルサレムを都とし、王国の契約を受けた。",
+   stays:[["bethlehem",-1107,-1077],["hebron",-1077,-1070],["jerusalem",-1070,-1038]],
+   cites:[["📖","サム一 16:1,13; サム二 5:4,5; 7:12-16"],["📚","洞察2『ダビデ』の項"]]},
+  {id:"solomon", name:"ソロモン", alt:[], birth:-1067, death:-998, birthApprox:true, tags:["王"], father:"david",
+   sum:"知恵で知られる王。エルサレムに神殿を建てた。在位 前1037〜前998年。",
+   stays:[["jerusalem",-1067,-998]],
+   cites:[["📖","王一 3:12; 6:1; 11:42,43"],["📚","洞察1『ソロモン』の項"]]},
+  {id:"elijah", name:"エリヤ", alt:[], birth:-960, death:-905, birthApprox:true, deathApprox:true, tags:["預言者"],
+   sum:"バアル崇拝と戦った預言者。カルメル山で真の神を示した。活動年代はおおよそ。",
+   stays:[["samaria",-940,-905]],
+   cites:[["📖","王一 17:1; 18:36-39"],["📚","洞察1『エリヤ』の項"]]},
+  {id:"isaiah", name:"イザヤ", alt:[], birth:-800, death:-732, birthApprox:true, deathApprox:true, tags:["預言者"],
+   sum:"ウジヤ〜ヒゼキヤの時代にユダで預言した。メシアと回復の預言で知られる。",
+   stays:[["jerusalem",-778,-732]],
+   cites:[["📖","イザ 1:1; 6:1-8"],["📚","洞察1『イザヤ』の項"]]},
+  {id:"jeremiah", name:"エレミヤ", alt:[], birth:-670, death:-580, birthApprox:true, deathApprox:true, tags:["預言者"],
+   sum:"エルサレム滅亡を予告し、目撃した預言者。晩年はエジプトへ。",
+   stays:[["jerusalem",-647,-607],["goshen",-607,-580]],
+   cites:[["📖","エレ 1:1-3; 39:1,2; 43:5-7"],["📚","洞察1『エレミヤ』の項"]]},
+  {id:"daniel", name:"ダニエル", alt:[], birth:-635, death:-536, birthApprox:true, deathApprox:true, tags:["預言者"],
+   sum:"少年期にバビロンへ連行され、諸帝国の興亡を預言した。",
+   stays:[["jerusalem",-635,-617],["babylon",-617,-536]],
+   cites:[["📖","ダニ 1:1-6; 10:1"],["📚","洞察2『ダニエル』の項"]]},
+  {id:"ezra", name:"エズラ", alt:[], birth:-510, death:-460, birthApprox:true, deathApprox:true, tags:["祭司","写字生"],
+   sum:"前468年にバビロンからエルサレムへ上り、律法を教えた祭司。",
+   stays:[["babylon",-510,-468],["jerusalem",-468,-460]],
+   cites:[["📖","エズ 7:6-10"],["📚","洞察1『エズラ』の項"]]},
+  {id:"nehemiah", name:"ネヘミヤ", alt:[], birth:-500, death:-430, birthApprox:true, deathApprox:true, tags:["総督"],
+   sum:"ペルシャ王の献酌官からユダの総督に。エルサレムの城壁を52日で再建した。",
+   stays:[["susa",-500,-455],["jerusalem",-455,-443]],
+   cites:[["📖","ネヘ 1:11; 2:1-8; 6:15"],["📚","洞察2『ネヘミヤ』の項"]]},
+  {id:"jesus", name:"イエス", alt:["キリスト","メシア"], birth:-2, death:33, tags:["メシア"],
+   sum:"前2年ベツレヘムで誕生。西暦29年にバプテスマを受け、33年に贖いの死を遂げ復活した。",
+   stays:[["bethlehem",-2,-1],["nazareth",-1,29],["jerusalem",29,33]],
+   cites:[["📖","ルカ 2:4-11; 3:21-23; マタ 27–28章"],["📚","洞察1『イエス・キリスト』の項"]]},
+  {id:"paul", name:"パウロ", alt:["サウロ"], birth:5, death:64, birthApprox:true, deathApprox:true, tags:["使徒"],
+   sum:"タルソス出身。回心後、諸国民への使徒として地中海世界を巡った。",
+   stays:[["tarsus",5,34],["antioch",45,49],["athens",50,50],["jerusalem",56,58],["rome",59,64]],
+   cites:[["📖","使 9:1-19; 13:2,3; 28:30,31"],["📚","洞察2『パウロ』の項"]]},
+];
+
+const EVENTS = [
+  {id:"ev1",  title:"アブラハム、ユーフラテスを渡りカナンへ", year:-1943, place:"shechem", persons:["abraham"],
+   sum:"神の召しに応じ、ハランを発ってカナンに入り、シェケムで祭壇を築いた。",
+   cites:[["📖","創 12:1-7"],["📚","洞察1『アブラハム』『年代計算』の項"]]},
+  {id:"ev2",  title:"ヨセフ、エジプトへ売られる", year:-1750, place:"goshen", persons:["joseph"],
+   sum:"17歳のとき兄たちに売られ、エジプトに下った。",
+   cites:[["📖","創 37:2,28"],["📚","洞察2『ヨセフ』の項"]]},
+  {id:"ev3",  title:"ヤコブ一家、エジプトへ移住", year:-1728, place:"goshen", persons:["jacob","joseph"],
+   sum:"飢饉の中、ヨセフの招きでゴシェンの地に移り住んだ。",
+   cites:[["📖","創 46:5-7; 47:27"],["📚","洞察1『エジプト滞在』関連の項"]]},
+  {id:"ev4",  title:"出エジプト", year:-1513, place:"goshen", persons:["moses","joshua"],
+   sum:"ニサン14日の過ぎ越しの後、イスラエルはエジプトを出た。",
+   cites:[["📖","出 12:40,41"],["📚","洞察2『年代計算』の項"]]},
+  {id:"ev5",  title:"シナイ山で律法契約", year:-1513, place:"sinai", persons:["moses"],
+   sum:"イスラエルは律法契約により神の特別な所有民となった。",
+   cites:[["📖","出 19:1-8; 24:3-8"],["📚","洞察2『律法契約』の項"]]},
+  {id:"ev6",  title:"エリコ陥落・カナン進入", year:-1473, place:"jericho", persons:["joshua"],
+   sum:"ヨルダン川を渡り、エリコの城壁が崩れ落ちた。",
+   cites:[["📖","ヨシュ 6:20"],["📚","洞察1『エリコ』の項"]]},
+  {id:"ev7",  title:"サウル、最初の王となる", year:-1117, place:"ramah", persons:["saul","samuel"],
+   sum:"サムエルがサウルに油を注ぎ、王政が始まった。",
+   cites:[["📖","サム一 10:1; 使 13:21"],["📚","洞察1『サウル』の項"]]},
+  {id:"ev8",  title:"ダビデ、ヘブロンで王に", year:-1077, place:"hebron", persons:["david"],
+   sum:"30歳で王となり、まずユダの家を7年半治めた。",
+   cites:[["📖","サム二 2:4; 5:4,5"],["📚","洞察2『ダビデ』の項"]]},
+  {id:"ev9",  title:"エルサレム攻略・遷都", year:-1070, place:"jerusalem", persons:["david"],
+   sum:"シオンの要害を取り、「ダビデの都市」とした。",
+   cites:[["📖","サム二 5:6-9"],["📚","洞察1『エルサレム』の項"]]},
+  {id:"ev10", title:"神殿の建設開始", year:-1034, place:"jerusalem", persons:["solomon"],
+   sum:"出エジプトから480年目、ソロモンの治世第4年に着工。",
+   cites:[["📖","王一 6:1"],["📚","洞察1『神殿』の項"]]},
+  {id:"ev11", title:"王国の分裂", year:-997, place:"shechem", persons:["solomon"],
+   sum:"レハベアムの代に王国は北のイスラエルと南のユダに分裂した。",
+   cites:[["📖","王一 12:1-20"],["📚","洞察2『年代計算』の項"]]},
+  {id:"ev12", title:"サマリア陥落（北王国の終わり）", year:-740, place:"samaria", persons:[],
+   sum:"アッシリアが3年の包囲の末サマリアを征服し、北の10部族王国は終わった。",
+   cites:[["📖","王二 17:5,6"],["📚","洞察1『サマリア』の項"]]},
+  {id:"ev13", title:"エルサレム滅亡", year:-607, place:"jerusalem", persons:["jeremiah","daniel"],
+   sum:"バビロンにより都と神殿が破壊され、70年の荒廃が始まった。",
+   cites:[["📖","王二 25:8-10; エレ 25:11; ダニ 9:2"],["📚","洞察2『年代計算』の項"]]},
+  {id:"ev14", title:"バビロンからの帰還", year:-537, place:"jerusalem", persons:["daniel"],
+   sum:"キュロスの布告により残りの者がエルサレムに帰り、崇拝が回復し始めた。",
+   cites:[["📖","エズ 1:1-4; 3:1"],["📚","洞察2『年代計算』の項"]]},
+  {id:"ev15", title:"エルサレムの城壁再建", year:-455, place:"jerusalem", persons:["nehemiah"],
+   sum:"ネヘミヤの指揮で城壁が52日で完成。ダニエル9章の「70週」の起点。",
+   cites:[["📖","ネヘ 2:1-8; 6:15; ダニ 9:25"],["📚","洞察2『七十週』の項"]]},
+  {id:"ev16", title:"イエスの誕生", year:-2, place:"bethlehem", persons:["jesus"],
+   sum:"前2年ごろ、ベツレヘムで誕生した。",
+   cites:[["📖","ルカ 2:4-11"],["📚","洞察1『イエス・キリスト』の項"]]},
+  {id:"ev17", title:"イエスのバプテスマ", year:29, place:"nazareth", persons:["jesus"],
+   sum:"西暦29年秋、ヨルダン川でバプテスマを受け、メシアとして活動を開始した。",
+   cites:[["📖","ルカ 3:1-3,21-23"],["📚","洞察2『七十週』の項"]]},
+  {id:"ev18", title:"イエスの死と復活", year:33, place:"jerusalem", persons:["jesus"],
+   sum:"西暦33年ニサン14日に贖いの死を遂げ、3日目に復活した。",
+   cites:[["📖","マタ 27–28章; コリ一 15:3-8"],["📚","洞察1『イエス・キリスト』の項"]]},
+  {id:"ev19", title:"パウロの第1回宣教旅行", year:47, place:"antioch", persons:["paul"],
+   sum:"アンティオキアを拠点にキプロス・小アジアを巡った（西暦47〜48年ごろ）。",
+   cites:[["📖","使 13:1–14:28"],["📚","洞察2『パウロ』の項"]]},
+];
+
+/* ============================================================
+   共通ユーティリティ
+============================================================ */
+const $  = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs={}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const fmtYear = y => y < 0 ? `前${-y}年` : `西暦${y}年`;
+const placeById = id => PLACES.find(p => p.id === id);
+const personById = id => PERSONS.find(p => p.id === id);
+
+/* 状態 */
+let cursorYear = -1070;                 // 現在の年代カーソル
+let view = {from:-2100, to:120};        // 年表の表示範囲
+let selected = null;                    // {type, obj}
+
+/* ============================================================
+   地図（y軸） — 概念図。lon/lat を簡易投影
+============================================================ */
+const GEO = {lonMin:8, lonMax:53, latMin:23, latMax:45, W:900, H:440};
+const gx = lon => (lon - GEO.lonMin) / (GEO.lonMax - GEO.lonMin) * GEO.W;
+const gy = lat => (GEO.latMax - lat) / (GEO.latMax - GEO.latMin) * GEO.H;
+const pts = arr => arr.map(([lon,lat]) => `${gx(lon).toFixed(1)},${gy(lat).toFixed(1)}`).join(" ");
+
+const map = $("#map");
+const mapRoot = el("g", {}, map);
+let mapVB = {x:0, y:0, w:GEO.W, h:GEO.H};
+const applyVB = () => map.setAttribute("viewBox", `${mapVB.x} ${mapVB.y} ${mapVB.w} ${mapVB.h}`);
+applyVB();
+
+function drawBasemap(){
+  const g = el("g", {id:"basemap"}, mapRoot);
+  // 主要陸地（概念形状）
+  el("polygon", {points: pts([
+    [24,41.8],[30,42.2],[36,42.3],[41.5,41.8],[53,41.8],[53,23],[24,23],
+    [24,31.0],[27,31.3],[30.5,31.2],[32.3,31.1],[34.2,31.3],[34.9,32.6],
+    [35.5,34.0],[35.9,35.5],[36.0,36.6],[34.5,36.7],[32,36.4],[30.2,36.3],
+    [29,36.5],[27.3,36.9],[26.3,38.4],[24.5,40.2]
+  ]), fill:"var(--land)", stroke:"#c9b98f", "stroke-width":"1"}, g);
+  // ギリシャ・イタリア（概念ブロブ）
+  el("ellipse", {cx:gx(22.6), cy:gy(39.2), rx:26, ry:30, fill:"var(--land)", stroke:"#c9b98f"}, g);
+  el("ellipse", {cx:gx(13.2), cy:gy(42.3), rx:30, ry:34, fill:"var(--land)", stroke:"#c9b98f"}, g);
+  el("ellipse", {cx:gx(33.3), cy:gy(35.1), rx:16, ry:7,  fill:"var(--land)", stroke:"#c9b98f"}, g); // キプロス
+  // 紅海・ペルシャ湾（陸上に重ねる水域）
+  el("polygon", {points: pts([[32.6,29.8],[33.6,27.5],[35.5,24.2],[38.5,23.2],[35.2,27.4],[33.5,29.9]]), fill:"var(--water)"}, g);
+  el("polygon", {points: pts([[47.6,30.4],[49.5,29.0],[51.8,26.3],[53,25.2],[53,23.8],[50.2,25.8],[48.4,28.6],[47.0,30.0]]), fill:"var(--water)"}, g);
+  // 河川
+  const river = d => el("polyline", {points: pts(d), fill:"none", stroke:"#9dbecb", "stroke-width":"2.2", "stroke-linecap":"round"}, g);
+  river([[31.2,30.9],[31.3,29.0],[30.8,26.5],[32.5,23.5]]);                       // ナイル
+  river([[38.5,38.5],[38.1,37.0],[40.0,35.8],[42.0,34.5],[44.4,32.5],[46.2,31.2],[47.6,30.5]]); // ユーフラテス
+  river([[40.0,37.6],[43.2,36.3],[44.5,34.5],[45.6,33.0],[47.0,31.6],[47.6,30.5]]);             // チグリス
+  river([[35.62,33.0],[35.55,32.7],[35.55,31.8]]);                                // ヨルダン川
+  el("ellipse", {cx:gx(35.5), cy:gy(31.4), rx:4, ry:8, fill:"#9dbecb"}, g);       // 死海
+  // 海の名前
+  const sea = (lon,lat,t) => el("text", {x:gx(lon), y:gy(lat), fill:"#7fa3b3", "font-size":"11","font-style":"italic"}, g).textContent = t;
+  sea(27,34.5,"大海（地中海）"); sea(34.2,25.2,"紅海"); sea(49.5,26.5,"ペルシャ湾");
+}
+drawBasemap();
+
+const placeLayer  = el("g", {}, mapRoot);
+const eventLayer  = el("g", {}, mapRoot);
+const personLayer = el("g", {}, mapRoot);
+
+function personPlaceAt(p, year){
+  if (!p.stays) return null;
+  for (const [pid, f, t] of p.stays) if (year >= f && year <= t) return placeById(pid);
+  return null;
+}
+
+function renderMapDynamic(){
+  placeLayer.innerHTML = ""; eventLayer.innerHTML = ""; personLayer.innerHTML = "";
+  // 場所（常時表示・小）
+  for (const pl of PLACES){
+    const g = el("g", {class:"place", cursor:"pointer"}, placeLayer);
+    const isSel = selected && selected.type==="place" && selected.obj.id===pl.id;
+    el("circle", {cx:gx(pl.lon), cy:gy(pl.lat), r:isSel?5:3.2, fill:isSel?"var(--hl)":"#8a7f6d", stroke:"#fff","stroke-width":"1"}, g);
+    const t = el("text", {x:gx(pl.lon)+6, y:gy(pl.lat)+3.5, "font-size":"10.5", fill:"#6b6152"}, g);
+    t.textContent = pl.name;
+    g.addEventListener("click", e => { e.stopPropagation(); select("place", pl); });
+  }
+  // 近傍の出来事（カーソル±20年）
+  for (const ev of EVENTS){
+    if (Math.abs(ev.year - cursorYear) > 20 || !ev.place) continue;
+    const pl = placeById(ev.place);
+    const g = el("g", {cursor:"pointer"}, eventLayer);
+    el("path", {d:`M ${gx(pl.lon)} ${gy(pl.lat)-14} l 6 10 l -12 0 Z`, fill:"#b8452e", stroke:"#fff","stroke-width":"1"}, g);
+    const t = el("text", {x:gx(pl.lon)+9, y:gy(pl.lat)-14, "font-size":"10.5", fill:"#b8452e", "font-weight":"700"}, g);
+    t.textContent = ev.title;
+    g.addEventListener("click", e => { e.stopPropagation(); select("event", ev); });
+  }
+  // 存命人物のピン
+  const byPlace = {};
+  for (const p of PERSONS){
+    if (cursorYear < p.birth || cursorYear > p.death) continue;
+    const pl = personPlaceAt(p, cursorYear);
+    if (!pl) continue;
+    (byPlace[pl.id] ||= []).push(p);
+  }
+  for (const [pid, people] of Object.entries(byPlace)){
+    const pl = placeById(pid);
+    people.forEach((p, i) => {
+      const x = gx(pl.lon) - 10 - i*14, y = gy(pl.lat) - 6;
+      const g = el("g", {cursor:"pointer"}, personLayer);
+      const isSel = selected && selected.type==="person" && selected.obj.id===p.id;
+      el("circle", {cx:x, cy:y, r:8, fill:isSel?"var(--hl)":"#5a7d4a", stroke:"#fff","stroke-width":"1.5"}, g);
+      const t = el("text", {x:x, y:y+3.5, "font-size":"9", fill:"#fff", "text-anchor":"middle","font-weight":"700"}, g);
+      t.textContent = p.name[0];
+      const label = el("text", {x:x, y:y-11, "font-size":"10", fill:isSel?"var(--hl)":"#4a6b3c", "text-anchor":"middle","font-weight":"700"}, g);
+      label.textContent = p.name;
+      g.addEventListener("click", e => { e.stopPropagation(); select("person", p); });
+    });
+  }
+}
+
+/* 地図のパン・ズーム */
+(() => {
+  let drag = null;
+  map.addEventListener("pointerdown", e => { drag = {x:e.clientX, y:e.clientY, vb:{...mapVB}}; map.setPointerCapture(e.pointerId); });
+  map.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const r = map.getBoundingClientRect();
+    mapVB.x = drag.vb.x - (e.clientX - drag.x) * mapVB.w / r.width;
+    mapVB.y = drag.vb.y - (e.clientY - drag.y) * mapVB.h / r.height;
+    applyVB();
+  });
+  map.addEventListener("pointerup", () => drag = null);
+  map.addEventListener("wheel", e => {
+    e.preventDefault();
+    const r = map.getBoundingClientRect();
+    const mx = mapVB.x + (e.clientX - r.left)/r.width * mapVB.w;
+    const my = mapVB.y + (e.clientY - r.top)/r.height * mapVB.h;
+    const k = e.deltaY > 0 ? 1.15 : 0.87;
+    mapVB.w = Math.min(1400, Math.max(120, mapVB.w * k));
+    mapVB.h = mapVB.w * GEO.H / GEO.W;
+    mapVB.x = mx - (e.clientX - r.left)/r.width * mapVB.w;
+    mapVB.y = my - (e.clientY - r.top)/r.height * mapVB.h;
+    applyVB();
+  }, {passive:false});
+})();
+
+/* ============================================================
+   年表バー（x軸）
+============================================================ */
+const tl = $("#tlSvg");
+let tlW = 0, TLH = 96;
+const tx = year => (year - view.from) / (view.to - view.from) * tlW;
+const ty2year = x => view.from + x / tlW * (view.to - view.from);
+
+function renderTimeline(){
+  tlW = tl.clientWidth || tl.getBoundingClientRect().width;
+  tl.innerHTML = "";
+  // 時代の帯
+  for (const pe of PERIODS){
+    const x1 = Math.max(0, tx(pe.from)), x2 = Math.min(tlW, tx(pe.to));
+    if (x2 < 0 || x1 > tlW) continue;
+    el("rect", {x:x1, y:56, width:Math.max(0,x2-x1), height:18, fill:pe.color, opacity:.75}, tl);
+    if (x2 - x1 > 52){
+      const t = el("text", {x:(x1+x2)/2, y:69, "font-size":"10", fill:"#6b5c3f", "text-anchor":"middle"}, tl);
+      t.textContent = pe.name;
+    }
+  }
+  // 目盛り
+  const span = view.to - view.from;
+  const step = span > 1600 ? 500 : span > 700 ? 200 : span > 300 ? 100 : span > 120 ? 50 : 10;
+  for (let y = Math.ceil(view.from/step)*step; y <= view.to; y += step){
+    if (y === 0) continue;
+    const x = tx(y);
+    el("line", {x1:x, y1:74, x2:x, y2:82, stroke:"var(--sub)"}, tl);
+    const t = el("text", {x:x, y:93, "font-size":"10", fill:"var(--sub)", "text-anchor":"middle"}, tl);
+    t.textContent = y < 0 ? `前${-y}` : `${y}`;
+  }
+  // 出来事マーカー
+  for (const ev of EVENTS){
+    const x = tx(ev.year);
+    if (x < 0 || x > tlW) continue;
+    const g = el("g", {cursor:"pointer"}, tl);
+    const isSel = selected && selected.type==="event" && selected.obj.id===ev.id;
+    el("path", {d:`M ${x} 40 l 5 9 l -10 0 Z`, fill:isSel?"var(--hl)":"#b8452e"}, g);
+    g.addEventListener("click", e => { e.stopPropagation(); select("event", ev); setYear(ev.year); });
+    const title = el("title", {}, g); title.textContent = `${ev.title}（${fmtYear(ev.year)}）`;
+  }
+  // カーソル
+  const cx = tx(cursorYear);
+  el("line", {x1:cx, y1:0, x2:cx, y2:TLH, stroke:"var(--hl)", "stroke-width":"2"}, tl);
+  el("path", {d:`M ${cx} 0 l 7 10 l -14 0 Z`, fill:"var(--hl)"}, tl);
+}
+
+/* カーソル操作: ドラッグ／クリック */
+(() => {
+  let dragging = false;
+  tl.addEventListener("pointerdown", e => {
+    dragging = true; tl.setPointerCapture(e.pointerId);
+    setYear(Math.round(ty2year(e.clientX - tl.getBoundingClientRect().left)));
+  });
+  tl.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    setYear(Math.round(ty2year(e.clientX - tl.getBoundingClientRect().left)));
+  });
+  tl.addEventListener("pointerup", () => dragging = false);
+  tl.addEventListener("wheel", e => {
+    e.preventDefault();
+    zoomTimeline(e.deltaY > 0 ? 1.25 : 0.8, ty2year(e.clientX - tl.getBoundingClientRect().left));
+  }, {passive:false});
+})();
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  const span = view.to - view.from;
+  const step = e.shiftKey ? Math.max(1, Math.round(span/40)) : Math.max(1, Math.round(span/400));
+  if (e.key === "ArrowLeft")  setYear(cursorYear - step);
+  if (e.key === "ArrowRight") setYear(cursorYear + step);
+});
+
+function zoomTimeline(k, center = cursorYear){
+  let span = (view.to - view.from) * k;
+  span = Math.min(2300, Math.max(40, span));
+  const ratio = (center - view.from) / (view.to - view.from);
+  view.from = center - span * ratio;
+  view.to   = view.from + span;
+  if (view.from < -2200){ view.from = -2200; view.to = view.from + span; }
+  if (view.to   >  200) { view.to   =  200;  view.from = view.to - span; }
+  renderAll();
+}
+$("#zoomIn").onclick  = () => zoomTimeline(0.6);
+$("#zoomOut").onclick = () => zoomTimeline(1.6);
+$("#zoomFit").onclick = () => { view = {from:-2100, to:120}; renderAll(); };
+
+/* ============================================================
+   人物レーン（z軸）
+============================================================ */
+const lanes = $("#lanesSvg");
+function renderLanes(){
+  const W = lanes.clientWidth || lanes.getBoundingClientRect().width;
+  lanes.innerHTML = "";
+  const sorted = [...PERSONS].sort((a,b) => a.birth - b.birth);
+  const ROW = 15, PAD = 4;
+  lanes.setAttribute("height", Math.max(132, sorted.length * ROW + PAD*2));
+  sorted.forEach((p, i) => {
+    const y = PAD + i * ROW;
+    const x1 = Math.max(0, tx(p.birth)), x2 = Math.min(W, tx(p.death));
+    if (x2 < 0 || x1 > W) return;
+    const alive = cursorYear >= p.birth && cursorYear <= p.death;
+    const isSel = selected && selected.type==="person" && selected.obj.id===p.id;
+    const g = el("g", {class:"lanebar"}, lanes);
+    el("rect", {x:x1, y:y+3, width:Math.max(2,x2-x1), height:8, rx:4,
+      fill: isSel ? "var(--hl)" : alive ? "#5a7d4a" : "var(--dim)",
+      opacity: alive || isSel ? 1 : .8,
+      "stroke-dasharray": (p.birthApprox||p.deathApprox) ? "4 2" : "none",
+      stroke:(p.birthApprox||p.deathApprox)?"#a99c86":"none"}, g);
+    const t = el("text", {x:Math.max(2,x1)+4, y:y+10.5, "font-size":"10",
+      fill: alive||isSel ? "#2e3d26" : "#9a9080", "font-weight": alive||isSel ? "700":"400"}, g);
+    t.textContent = p.name;
+    g.addEventListener("click", () => { select("person", p); setYear(Math.round((p.birth+p.death)/2)); });
+  });
+  // カーソル線
+  el("line", {x1:tx(cursorYear), y1:0, x2:tx(cursorYear), y2:lanes.getAttribute("height"), stroke:"var(--hl)", "stroke-width":"1.5", opacity:.6}, lanes);
+}
+
+/* ============================================================
+   詳細パネル + 選択 / 検索
+============================================================ */
+const detail = $("#detail");
+function citesHtml(cites){
+  return `<h3>根拠（聖句・出典）</h3><ul>` +
+    cites.map(([icon, ref]) => `<li>${icon} ${ref} <span class="src">${icon==="📖"?"新世界訳":"出版物"}</span></li>`).join("") +
+    `</ul><p style="font-size:11px;color:var(--sub);margin-top:8px">※ モックの出典はサンプルです。正式データでは全項目に必須。</p>`;
+}
+function select(type, obj){
+  selected = {type, obj};
+  if (type === "person"){
+    const p = obj;
+    const stays = (p.stays||[]).map(([pid,f,t]) =>
+      `<li>・<span class="rel" data-place="${pid}">${placeById(pid).name}</span>（${fmtYear(f)}〜${fmtYear(t)}）</li>`).join("");
+    detail.innerHTML = `
+      <span class="kind">人物</span> ${ (p.tags||[]).map(t=>`<span class="kind" style="background:#5a7d4a">${t}</span>`).join(" ") }
+      <h2>${p.name}</h2>
+      ${p.alt && p.alt.length ? `<div style="font-size:12px;color:var(--sub)">別名: ${p.alt.join("、")}</div>` : ""}
+      <div class="years">${fmtYear(p.birth)}${p.birthApprox?"ごろ":""} 〜 ${fmtYear(p.death)}${p.deathApprox?"ごろ":""}</div>
+      <p class="sum">${p.sum}</p>
+      <h3>足取り（クリックで地図へ）</h3><ul>${stays}</ul>
+      ${citesHtml(p.cites)}`;
+  } else if (type === "place"){
+    const pl = obj;
+    const evs = EVENTS.filter(e => e.place === pl.id).sort((a,b)=>a.year-b.year)
+      .map(e => `<li>・${fmtYear(e.year)} <span class="rel" data-event="${e.id}">${e.title}</span></li>`).join("") || "<li>（登録なし）</li>";
+    detail.innerHTML = `
+      <span class="kind">場所（${pl.kind}）</span>
+      <h2>${pl.name}</h2>
+      <p class="sum">${pl.sum}</p>
+      <h3>この場所の出来事（年代順・クリックでジャンプ）</h3><ul>${evs}</ul>
+      ${citesHtml(pl.cites)}`;
+  } else if (type === "event"){
+    const ev = obj;
+    const pl = ev.place ? placeById(ev.place) : null;
+    const ppl = (ev.persons||[]).map(id => `<span class="rel" data-person="${id}">${personById(id).name}</span>`).join("、") || "—";
+    detail.innerHTML = `
+      <span class="kind" style="background:#b8452e">出来事</span>
+      <h2>${ev.title}</h2>
+      <div class="years">${fmtYear(ev.year)}${pl ? ` ／ <span class="rel" data-place="${pl.id}">${pl.name}</span>` : ""}</div>
+      <p class="sum">${ev.sum}</p>
+      <h3>関係する人物</h3><ul><li>${ppl}</li></ul>
+      ${citesHtml(ev.cites)}`;
+  }
+  detail.querySelectorAll("[data-place]").forEach(a => a.onclick = () => { const pl = placeById(a.dataset.place); select("place", pl); panTo(pl); });
+  detail.querySelectorAll("[data-person]").forEach(a => a.onclick = () => { const p = personById(a.dataset.person); select("person", p); setYear(Math.round((p.birth+p.death)/2)); });
+  detail.querySelectorAll("[data-event]").forEach(a => a.onclick = () => { const e2 = EVENTS.find(x=>x.id===a.dataset.event); select("event", e2); setYear(e2.year); });
+  renderAll(false);
+}
+function panTo(pl){
+  mapVB.w = 300; mapVB.h = 300 * GEO.H / GEO.W;
+  mapVB.x = gx(pl.lon) - mapVB.w/2; mapVB.y = gy(pl.lat) - mapVB.h/2;
+  applyVB();
+}
+
+/* 検索 */
+const searchBox = $("#search"), results = $("#searchResults");
+searchBox.addEventListener("input", () => {
+  const q = searchBox.value.trim();
+  if (!q){ results.style.display = "none"; return; }
+  const hit = [];
+  for (const p of PERSONS) if (p.name.includes(q) || (p.alt||[]).some(a=>a.includes(q))) hit.push(["人物", p.name, () => { select("person", p); setYear(Math.round((p.birth+p.death)/2)); }]);
+  for (const pl of PLACES) if (pl.name.includes(q)) hit.push(["場所", pl.name, () => { select("place", pl); panTo(pl); }]);
+  for (const ev of EVENTS) if (ev.title.includes(q)) hit.push(["出来事", `${ev.title}（${fmtYear(ev.year)}）`, () => { select("event", ev); setYear(ev.year); }]);
+  results.innerHTML = hit.slice(0,12).map((h,i) => `<div data-i="${i}"><span class="k">${h[0]}</span>${h[1]}</div>`).join("") || `<div>該当なし</div>`;
+  results.style.display = "block";
+  results.querySelectorAll("[data-i]").forEach(d => d.onclick = () => { hit[+d.dataset.i][2](); results.style.display = "none"; searchBox.value = ""; });
+});
+document.addEventListener("click", e => { if (!e.target.closest("#searchwrap")) results.style.display = "none"; });
+
+/* ============================================================
+   全体更新
+============================================================ */
+function setYear(y){
+  cursorYear = Math.max(-2200, Math.min(150, y));
+  // カーソルが表示範囲外に出たら追従スクロール
+  const span = view.to - view.from;
+  if (cursorYear < view.from){ view.from = cursorYear - span*0.1; view.to = view.from + span; }
+  if (cursorYear > view.to)  { view.to   = cursorYear + span*0.1; view.from = view.to - span; }
+  renderAll(false);
+}
+function renderAll(rebuildStatic = true){
+  $("#yearLabel").textContent = fmtYear(cursorYear);
+  const pe = PERIODS.find(p => cursorYear >= p.from && cursorYear <= p.to);
+  $("#periodName").textContent = pe ? `時代: ${pe.name}` : "";
+  renderTimeline();
+  renderLanes();
+  renderMapDynamic();
+}
+window.addEventListener("resize", () => renderAll());
+renderAll();
+select("event", EVENTS.find(e => e.id === "ev9"));  // 初期表示: エルサレム遷都
+</script>
+</body>
+</html>
